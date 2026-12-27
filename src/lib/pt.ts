@@ -2,6 +2,7 @@ import { addMonths, parseISODate, toISODate, todayISO } from "./dates";
 
 export const DEFAULT_PERIOD_START_DAY = 28;
 export const DEFAULT_SESSIONS_PER_PERIOD = 12;
+const FIRST_ACTIVE_CYCLE_START = "2026-12-28";
 
 export type PtPeriod = { startISO: string; endISO: string };
 
@@ -19,8 +20,16 @@ export function periodForDate(dateISO: string, startDay = DEFAULT_PERIOD_START_D
   return { startISO: toISODate(anchor), endISO: toISODate(end) };
 }
 
+export function activePeriodForDate(dateISO: string, startDay = DEFAULT_PERIOD_START_DAY): PtPeriod {
+  // Activate the requested December cycle early without changing actual calendar dates.
+  const cycleDate = startDay === 28 && dateISO < FIRST_ACTIVE_CYCLE_START
+    ? FIRST_ACTIVE_CYCLE_START
+    : dateISO;
+  return periodForDate(cycleDate, startDay);
+}
+
 export function currentPeriod(startDay = DEFAULT_PERIOD_START_DAY): PtPeriod {
-  return periodForDate(todayISO(), startDay);
+  return activePeriodForDate(todayISO(), startDay);
 }
 
 export function shiftPeriod(period: PtPeriod, months: number, startDay: number): PtPeriod {
