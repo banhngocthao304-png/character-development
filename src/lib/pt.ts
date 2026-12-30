@@ -7,23 +7,25 @@ const FIRST_ACTIVE_CYCLE_START = "2026-12-28";
 export type PtPeriod = { startISO: string; endISO: string };
 
 export function validatePeriodStartDay(value: number): number {
-  if (!Number.isInteger(value) || value < 1 || value > 28) {
-    throw new Error("Choose a whole day from 1 to 28.");
+  if (!Number.isInteger(value) || value < 1 || value > 31) {
+    throw new Error("Choose a whole day from 1 to 31.");
   }
   return value;
 }
 
 /**
- * PT periods recur automatically: startDay of a month → (startDay - 1) of the next month.
+ * PT periods recur monthly; missing start days use the month's last day.
  * The period containing `dateISO` is returned. Works across month and year boundaries.
  */
 export function periodForDate(dateISO: string, startDay = DEFAULT_PERIOD_START_DAY): PtPeriod {
   const d = parseISODate(dateISO);
-  const anchor =
-    d.getDate() >= startDay
-      ? new Date(d.getFullYear(), d.getMonth(), startDay)
-      : new Date(d.getFullYear(), d.getMonth() - 1, startDay);
-  const end = new Date(anchor.getFullYear(), anchor.getMonth() + 1, startDay - 1);
+  validatePeriodStartDay(startDay);
+  const monthlyStart = (year: number, month: number) =>
+    new Date(year, month, Math.min(startDay, new Date(year, month + 1, 0).getDate()));
+  const thisMonth = monthlyStart(d.getFullYear(), d.getMonth());
+  const anchor = d >= thisMonth ? thisMonth : monthlyStart(d.getFullYear(), d.getMonth() - 1);
+  const end = monthlyStart(anchor.getFullYear(), anchor.getMonth() + 1);
+  end.setDate(end.getDate() - 1);
   return { startISO: toISODate(anchor), endISO: toISODate(end) };
 }
 
@@ -40,7 +42,10 @@ export function currentPeriod(startDay = DEFAULT_PERIOD_START_DAY): PtPeriod {
 }
 
 export function shiftPeriod(period: PtPeriod, months: number, startDay: number): PtPeriod {
-  return periodForDate(addMonths(period.startISO, months), startDay);
+  const month = parseISODate(addMonths(period.startISO, months));
+  const day = Math.min(startDay, new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate());
+  month.setDate(day);
+  return periodForDate(toISODate(month), startDay);
 }
 
 export const SESSION_TYPES = [

@@ -197,7 +197,7 @@ function PtPage() {
                     type="number"
                     inputMode="numeric"
                     min={1}
-                    max={28}
+                    max={31}
                     step={1}
                     required
                     className="w-20"
@@ -214,7 +214,7 @@ function PtPage() {
                   </Button>
                 </div>
                 <p className="mt-1.5 text-[11px] text-muted-foreground">
-                  Day of each month (1–28). Updates this cycle and future cycles; saved workouts stay unchanged.
+                  Day of each month (1–31). Shorter months use their last day. Saved workouts stay unchanged.
                 </p>
               </form>
             )}
