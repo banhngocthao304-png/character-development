@@ -6,6 +6,13 @@ const FIRST_ACTIVE_CYCLE_START = "2026-12-28";
 
 export type PtPeriod = { startISO: string; endISO: string };
 
+export function validatePeriodStartDay(value: number): number {
+  if (!Number.isInteger(value) || value < 1 || value > 28) {
+    throw new Error("Choose a whole day from 1 to 28.");
+  }
+  return value;
+}
+
 /**
  * PT periods recur automatically: startDay of a month → (startDay - 1) of the next month.
  * The period containing `dateISO` is returned. Works across month and year boundaries.

@@ -1,9 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Dumbbell } from "lucide-react";
+import { Dumbbell, Pencil } from "lucide-react";
 import { toast } from "sonner";
-import { Card, CardTitle, PageHeader, Skeleton } from "@/components/ui-kit";
+import { Card, CardTitle, FieldLabel, PageHeader, Skeleton } from "@/components/ui-kit";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -24,6 +26,7 @@ import {
   fetchExercises,
   fetchPtSettings,
   fetchSessionsBetween,
+  savePeriodStartDay,
   type PtSession,
 } from "@/features/pt/api";
 import { currentPeriod, DEFAULT_PERIOD_START_DAY, DEFAULT_SESSIONS_PER_PERIOD } from "@/lib/pt";
@@ -32,6 +35,9 @@ import { daysLeft, formatDateShort, parseISODate, todayISO } from "@/lib/dates";
 export const Route = createFileRoute("/pt")({
   head: () => ({
     meta: [
+      { title: "Training | Character Development" },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
       {
         name: "description",
         content: "Mark the days you trained with your PT and record what you lifted each session.",
@@ -55,11 +61,24 @@ function PtPage() {
   });
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const [pendingRemove, setPendingRemove] = useState<PtSession | null>(null);
+  const [editingStartDay, setEditingStartDay] = useState(false);
+  const [startDayDraft, setStartDayDraft] = useState("");
 
   const settingsQuery = useQuery({ queryKey: ["pt-settings"], queryFn: fetchPtSettings });
   const startDay = settingsQuery.data?.period_start_day ?? DEFAULT_PERIOD_START_DAY;
   const perPeriod = settingsQuery.data?.sessions_per_period ?? DEFAULT_SESSIONS_PER_PERIOD;
   const period = useMemo(() => currentPeriod(startDay), [startDay]);
+
+  const startDayMutation = useMutation({
+    mutationFn: savePeriodStartDay,
+    onSuccess: (settings) => {
+      queryClient.setQueryData(["pt-settings"], settings);
+      queryClient.invalidateQueries({ queryKey: ["pt-settings"] });
+      setEditingStartDay(false);
+      toast.success("Period start day saved");
+    },
+    onError: () => toast.error("Couldn't save the start day. Please try again."),
+  });
 
   // Range that covers both the visible calendar grid and the current period.
   const range = useMemo(() => {
@@ -148,7 +167,57 @@ function PtPage() {
       <div className="grid gap-3 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] lg:gap-3.5">
         <div className="space-y-3">
           <Card>
-            <CardTitle>Current period</CardTitle>
+            <CardTitle action={
+              !editingStartDay && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  disabled={!settingsQuery.data}
+                  onClick={() => {
+                    setStartDayDraft(String(startDay));
+                    setEditingStartDay(true);
+                  }}
+                >
+                  <Pencil /> Edit start day
+                </Button>
+              )
+            }>Current period</CardTitle>
+            {editingStartDay && (
+              <form
+                className="mb-3 rounded-xl bg-lavender-faint p-2.5"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  startDayMutation.mutate(Number(startDayDraft));
+                }}
+              >
+                <FieldLabel htmlFor="cycle-start-day">Period start day</FieldLabel>
+                <div className="flex items-center gap-2">
+                  <Input
+                    id="cycle-start-day"
+                    type="number"
+                    inputMode="numeric"
+                    min={1}
+                    max={28}
+                    step={1}
+                    required
+                    className="w-20"
+                    value={startDayDraft}
+                    onChange={(event) => setStartDayDraft(event.target.value)}
+                    disabled={startDayMutation.isPending}
+                    autoFocus
+                  />
+                  <Button type="submit" size="sm" disabled={startDayMutation.isPending}>
+                    {startDayMutation.isPending ? "Saving…" : "Save"}
+                  </Button>
+                  <Button type="button" variant="ghost" size="sm" disabled={startDayMutation.isPending} onClick={() => setEditingStartDay(false)}>
+                    Cancel
+                  </Button>
+                </div>
+                <p className="mt-1.5 text-[11px] text-muted-foreground">
+                  Day of each month (1–28). Updates this cycle and future cycles; saved workouts stay unchanged.
+                </p>
+              </form>
+            )}
             {settingsQuery.isLoading || sessionsQuery.isLoading ? (
               <Skeleton className="h-24" />
             ) : (

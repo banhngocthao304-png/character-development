@@ -1,5 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
-import { DEFAULT_PERIOD_START_DAY, DEFAULT_SESSIONS_PER_PERIOD } from "@/lib/pt";
+import { DEFAULT_PERIOD_START_DAY, DEFAULT_SESSIONS_PER_PERIOD, validatePeriodStartDay } from "@/lib/pt";
 
 export type PtSession = {
   id: string;
@@ -48,6 +48,19 @@ export async function fetchPtSettings() {
     .single();
   if (insertError) throw insertError;
   return created;
+}
+
+export async function savePeriodStartDay(value: number) {
+  const periodStartDay = validatePeriodStartDay(value);
+  const userId = await currentUserId();
+  const { data, error } = await supabase
+    .from("pt_settings")
+    .update({ period_start_day: periodStartDay })
+    .eq("user_id", userId)
+    .select("*")
+    .single();
+  if (error) throw error;
+  return data;
 }
 
 export async function fetchSessionsBetween(startISO: string, endISO: string) {

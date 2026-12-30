@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { activePeriodForDate, DEFAULT_SESSIONS_PER_PERIOD, periodForDate } from "./pt";
+import { activePeriodForDate, DEFAULT_SESSIONS_PER_PERIOD, periodForDate, validatePeriodStartDay } from "./pt";
 
 describe("active training cycle", () => {
   test("activates 28 December immediately on 27 December", () => {
@@ -25,5 +25,23 @@ describe("active training cycle", () => {
 
   test("keeps the twelve-session package", () => {
     expect(DEFAULT_SESSIONS_PER_PERIOD).toBe(12);
+  });
+
+  test("accepts editable monthly start days and rejects invalid days", () => {
+    expect(validatePeriodStartDay(1)).toBe(1);
+    expect(validatePeriodStartDay(18)).toBe(18);
+    expect(validatePeriodStartDay(28)).toBe(28);
+    for (const value of [0, 29, 18.5, NaN]) {
+      expect(() => validatePeriodStartDay(value)).toThrow();
+    }
+  });
+
+  test("uses the edited start day for the current and subsequent cycles", () => {
+    expect(activePeriodForDate("2026-12-30", 18)).toEqual({
+      startISO: "2026-12-18", endISO: "2027-01-17",
+    });
+    expect(activePeriodForDate("2027-01-18", 18)).toEqual({
+      startISO: "2027-01-18", endISO: "2027-02-17",
+    });
   });
 });
